@@ -424,6 +424,40 @@ def get_database_schema_version():
     return get_schema_version(conn)
 
 
+def get_app_setting(setting_key, default=None):
+    """앱 전역 설정값을 가져옵니다."""
+
+    cursor.execute(
+        "SELECT setting_value FROM app_settings WHERE setting_key = ?",
+        (str(setting_key),)
+    )
+    row = cursor.fetchone()
+    if row is None:
+        return default
+    return row["setting_value"]
+
+
+def set_app_setting(setting_key, setting_value):
+    """앱 전역 설정값을 저장하거나 삭제합니다."""
+
+    if setting_value is None:
+        cursor.execute(
+            "DELETE FROM app_settings WHERE setting_key = ?",
+            (str(setting_key),)
+        )
+    else:
+        cursor.execute(
+            """
+            INSERT INTO app_settings (setting_key, setting_value)
+            VALUES (?, ?)
+            ON CONFLICT(setting_key) DO UPDATE SET
+                setting_value = excluded.setting_value
+            """,
+            (str(setting_key), str(setting_value))
+        )
+    conn.commit()
+
+
 def record_operations_event(
     event_type,
     issue_key,
