@@ -33,6 +33,11 @@ LANE_LABELS = {choice.value: choice.name for choice in LANE_CHOICES}
 
 
 class LineCKSettings(commands.Cog):
+    line_champion = discord.app_commands.Group(
+        name="라인챔피언",
+        description="라인CK 라인별 무작위 챔피언 후보를 관리합니다.",
+    )
+
     def __init__(self, bot):
         self.bot = bot
 
@@ -60,8 +65,8 @@ class LineCKSettings(commands.Cog):
             return None
         return champion
 
-    @discord.app_commands.command(
-        name="라인챔피언목록",
+    @line_champion.command(
+        name="목록",
         description="라인CK에서 라인별로 무작위 선택되는 챔피언을 확인합니다.",
     )
     @discord.app_commands.rename(line="라인")
@@ -98,8 +103,8 @@ class LineCKSettings(commands.Cog):
             )
         await interaction.followup.send(embed=embed, ephemeral=True)
 
-    @discord.app_commands.command(
-        name="라인챔피언추가",
+    @line_champion.command(
+        name="추가",
         description="라인CK 무작위 챔피언 후보에 챔피언을 추가합니다.",
     )
     @discord.app_commands.describe(champion="한국어 또는 영문 챔피언 이름")
@@ -127,8 +132,8 @@ class LineCKSettings(commands.Cog):
             )
         await interaction.followup.send(message, ephemeral=True)
 
-    @discord.app_commands.command(
-        name="라인챔피언삭제",
+    @line_champion.command(
+        name="삭제",
         description="라인CK 무작위 챔피언 후보에서 챔피언을 삭제합니다.",
     )
     @discord.app_commands.describe(champion="한국어 또는 영문 챔피언 이름")

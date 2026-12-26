@@ -35,6 +35,11 @@ logger = logging.getLogger(__name__)
 class OperationsMonitor(commands.Cog):
     """운영 장애를 주기적으로 감지해 관리자에게 알립니다."""
 
+    operations = discord.app_commands.Group(
+        name="운영",
+        description="봇 운영 경고와 이력을 관리합니다.",
+    )
+
     def __init__(self, bot):
         self.bot = bot
         self.last_alert_times = {}
@@ -301,7 +306,7 @@ class OperationsMonitor(commands.Cog):
             is_recovery=True
         )
 
-    @discord.app_commands.command(
+    @operations.command(
         name="경고테스트",
         description="운영 이상 경고가 관리자에게 정상 전송되는지 확인합니다."
     )
@@ -331,8 +336,8 @@ class OperationsMonitor(commands.Cog):
                 ephemeral=True
             )
 
-    @discord.app_commands.command(
-        name="운영이력",
+    @operations.command(
+        name="이력",
         description="최근 운영 경고와 복구 알림 기록을 확인합니다."
     )
     @discord.app_commands.rename(
@@ -461,8 +466,8 @@ class OperationsMonitor(commands.Cog):
             ephemeral=True
         )
 
-    @discord.app_commands.command(
-        name="운영이력내보내기",
+    @operations.command(
+        name="이력내보내기",
         description="저장된 전체 운영 경고·복구 이력을 CSV로 받습니다."
     )
     @discord.app_commands.rename(
