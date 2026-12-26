@@ -14,6 +14,7 @@ from views.register_view import (
 )
 
 from utils.mmr import get_initial_hidden_mmr
+from utils.permissions import is_admin
 from utils.positions import display_position, normalize_position
 from config import (
     PLACEMENT_GAMES,
@@ -338,7 +339,6 @@ class Profile(commands.Cog):
         description="새 멤버 환영 메시지를 보낼 채널을 설정합니다."
     )
     @discord.app_commands.guild_only()
-    @discord.app_commands.default_permissions(manage_guild=True)
     async def set_welcome_channel(
         self,
         interaction: discord.Interaction,
@@ -352,9 +352,9 @@ class Profile(commands.Cog):
             )
             return
 
-        if not interaction.user.guild_permissions.manage_guild:
+        if not is_admin(interaction):
             await interaction.response.send_message(
-                "서버 관리 권한이 있어야 설정할 수 있습니다.",
+                "봇 관리자 또는 Discord 서버 관리자만 설정할 수 있습니다.",
                 ephemeral=True
             )
             return
@@ -384,7 +384,6 @@ class Profile(commands.Cog):
         description="지정한 새 멤버 환영 채널을 해제합니다."
     )
     @discord.app_commands.guild_only()
-    @discord.app_commands.default_permissions(manage_guild=True)
     async def clear_welcome_channel(
         self,
         interaction: discord.Interaction
@@ -397,9 +396,9 @@ class Profile(commands.Cog):
             )
             return
 
-        if not interaction.user.guild_permissions.manage_guild:
+        if not is_admin(interaction):
             await interaction.response.send_message(
-                "서버 관리 권한이 있어야 설정을 해제할 수 있습니다.",
+                "봇 관리자 또는 Discord 서버 관리자만 설정을 해제할 수 있습니다.",
                 ephemeral=True
             )
             return
