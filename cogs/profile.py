@@ -1,9 +1,11 @@
 import logging
 import re
+from zoneinfo import ZoneInfo
 
 import discord
 from discord.ext import commands
 
+from storage.sqlite_db import get_app_setting, set_app_setting
 from services.player_service import PlayerService
 from services.riot_service import RiotService
 from views.register_view import (
@@ -20,6 +22,17 @@ from config import (
 
 
 logger = logging.getLogger(__name__)
+KOREA_TIMEZONE = ZoneInfo("Asia/Seoul")
+
+
+def format_discord_join_date(value):
+    """Discord 가입 시각을 한국 시간으로 표시합니다."""
+
+    if value is None:
+        return "확인할 수 없습니다."
+    return value.astimezone(KOREA_TIMEZONE).strftime(
+        "%Y년 %m월 %d일 %H시"
+    )
 
 
 TIER_ROLE_PRIORITY = (
@@ -254,6 +267,148 @@ class Profile(commands.Cog):
 
         if membership_changed or nickname_changed:
             self.refresh_join_profiles()
+
+        guild = member.guild
+        channel_id = get_app_setting(f"welcome_channel_id:{guild.id}")
+        channel = None
+        if channel_id:
+            try:
+                channel = guild.get_channel(int(channel_id))
+            except (TypeError, ValueError):
+                logger.warning(
+                    "환영 채널 설정값이 올바르지 않습니다 | 서버=%s",
+                    guild.id
+                )
+
+        if channel is None:
+            channel = guild.system_channel
+
+        if channel is None:
+            logger.info(
+                "환영 메시지를 보낼 채널이 없습니다 | 서버=%s",
+                guild.id
+            )
+            return
+
+        embed = discord.Embed(
+            title=f"👋 {member.display_name}님, 환영합니다!",
+            description=(
+                f"{member.mention}님이 서버에 들어오셨어요.\n"
+                "내전 서버에서 즐거운 시간 보내세요!"
+            ),
+            color=discord.Color.from_rgb(79, 190, 151)
+        )
+        embed.set_thumbnail(url=member.display_avatar.url)
+        embed.add_field(
+            name="🆔 아이디",
+            value=f"`{member.id}`",
+            inline=False
+        )
+        embed.add_field(
+            name="📅 디스코드 가입",
+            value=format_discord_join_date(member.created_at),
+            inline=True
+        )
+        embed.add_field(
+            name="🏠 서버 가입",
+            value=format_discord_join_date(member.joined_at),
+            inline=True
+        )
+        embed.set_footer(text="서버에서 재밌게 놀다가세요!")
+
+        try:
+            await channel.send(
+                content=f"{member.mention}님이 서버에 접속하셨습니다!",
+                embed=embed,
+                allowed_mentions=discord.AllowedMentions(
+                    users=[member],
+                    roles=False,
+                    everyone=False
+                )
+            )
+        except (discord.Forbidden, discord.HTTPException):
+            logger.exception(
+                "새 멤버 환영 메시지 전송 실패 | 서버=%s | 사용자=%s",
+                guild.id,
+                member.id
+            )
+
+    @discord.app_commands.command(
+        name="환영채널설정",
+        description="새 멤버 환영 메시지를 보낼 채널을 설정합니다."
+    )
+    @discord.app_commands.guild_only()
+    @discord.app_commands.default_permissions(manage_guild=True)
+    async def set_welcome_channel(
+        self,
+        interaction: discord.Interaction,
+        channel: discord.TextChannel
+    ):
+        guild = interaction.guild
+        if guild is None:
+            await interaction.response.send_message(
+                "서버 안에서만 사용할 수 있습니다.",
+                ephemeral=True
+            )
+            return
+
+        if not interaction.user.guild_permissions.manage_guild:
+            await interaction.response.send_message(
+                "서버 관리 권한이 있어야 설정할 수 있습니다.",
+                ephemeral=True
+            )
+            return
+
+        bot_member = guild.me
+        if (
+            bot_member is not None
+            and not channel.permissions_for(bot_member).send_messages
+        ):
+            await interaction.response.send_message(
+                f"{channel.mention} 채널에 메시지를 보낼 권한이 없습니다.",
+                ephemeral=True
+            )
+            return
+
+        set_app_setting(
+            f"welcome_channel_id:{guild.id}",
+            str(channel.id)
+        )
+        await interaction.response.send_message(
+            f"✅ 새 멤버 환영 메시지를 {channel.mention} 채널에 보낼게요.",
+            ephemeral=True
+        )
+
+    @discord.app_commands.command(
+        name="환영채널해제",
+        description="지정한 새 멤버 환영 채널을 해제합니다."
+    )
+    @discord.app_commands.guild_only()
+    @discord.app_commands.default_permissions(manage_guild=True)
+    async def clear_welcome_channel(
+        self,
+        interaction: discord.Interaction
+    ):
+        guild = interaction.guild
+        if guild is None:
+            await interaction.response.send_message(
+                "서버 안에서만 사용할 수 있습니다.",
+                ephemeral=True
+            )
+            return
+
+        if not interaction.user.guild_permissions.manage_guild:
+            await interaction.response.send_message(
+                "서버 관리 권한이 있어야 설정을 해제할 수 있습니다.",
+                ephemeral=True
+            )
+            return
+
+        set_app_setting(f"welcome_channel_id:{guild.id}", None)
+        await interaction.response.send_message(
+            "✅ 지정한 환영 채널을 해제했습니다. 서버 시스템 채널이 설정되어 있으면 그곳에 환영 메시지를 보냅니다.",
+            ephemeral=True
+        )
 
     @commands.Cog.listener()
     async def on_member_remove(
